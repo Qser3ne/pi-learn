@@ -19,8 +19,8 @@ Capture hard-won fixes, corrections, and reusable workflows from the current ses
   - Automatically chooses the destination when clear; **asks the user to pick among the 3 destinations first** (preferring interactive question tools like `ask_user_question`) whenever uncertain before emitting `<proposed_plan>`.
 - **Update-first inventory discovery**:
   - Scans workspace and global `AGENTS.md` / `CLAUDE.md` plus existing skills (`.agents/skills/`, `.pi/skills/`, `~/.agents/skills/`, `~/.pi/agent/skills/`), including each `SKILL.md`'s line count and existing `references/*.md` files.
-- **Write protection before approval + live `SKILL.md` validation + auto `/reload`**:
-  - Blocks `write`/`edit` tool calls while proposing (without changing tool schemas, keeping prompt caches stable).
+- **Zero runtime tool blocking + live `SKILL.md` validation + auto `/reload`**:
+  - Matches `pi-q3-plan`'s prompt-driven discipline (no runtime `tool_call` blocking and no tool schema churn, keeping prompt caches stable).
   - Validates written `SKILL.md` YAML frontmatter (`name`, `description`, directory-name match) and `references/` links during apply.
   - Automatically runs `ctx.reload()` once edits finish so new rules and skills activate immediately in the current session.
 
@@ -50,7 +50,6 @@ pi -e ./pi-learn
 | `/learn cancel` | Cancel the active `/learn` workflow and return to idle |
 | `/learn config` | Inspect current `pi-learn` configuration |
 | `/learn config autoReload on\|off` | Toggle automatic `ctx.reload()` after applying changes |
-| `/learn config blockWrites on\|off` | Toggle write protection during the proposal phase |
 
 ## Configuration
 
@@ -60,8 +59,7 @@ pi -e ./pi-learn
 {
   "autoReload": true,
   "defaultWorkspaceSkillDir": ".agents/skills",
-  "defaultGlobalSkillDir": "~/.agents/skills",
-  "blockWritesWhileProposing": true
+  "defaultGlobalSkillDir": "~/.agents/skills"
 }
 ```
 

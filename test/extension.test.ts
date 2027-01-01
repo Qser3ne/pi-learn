@@ -200,10 +200,11 @@ function createHarness(opts: HarnessOptions) {
     notifications,
     branch,
     markdownTransformers,
+    handlers,
   };
 }
 
-test("pi-q3-plan integrated lifecycle: /learn -> Plan mode -> write block -> approve -> multi-file skill + references -> auto reload", async () => {
+test("pi-q3-plan integrated lifecycle: /learn -> Plan mode (zero tool blocking) -> approve -> multi-file skill + references -> auto reload", async () => {
   const root = mkdtempSync(join(tmpdir(), "pi-learn-e2e-"));
   const cwd = join(root, "repo");
   const homeDir = join(root, "home");
@@ -238,20 +239,8 @@ test("pi-q3-plan integrated lifecycle: /learn -> Plan mode -> write block -> app
     assert.match(sections.learn_workflow, /AGENTS\.md/);
     assert.match(sections.learn_workflow, /references\/<topic>\.md/);
 
-    // 3. Proposing phase blocks write and edit tool calls
-    const writeBlocked = await h.emit("tool_call", {
-      type: "tool_call",
-      toolName: "write",
-      input: { path: "AGENTS.md", content: "premature" },
-    });
-    assert.equal(writeBlocked?.block, true);
-
-    const readAllowed = await h.emit("tool_call", {
-      type: "tool_call",
-      toolName: "read",
-      input: { path: "AGENTS.md" },
-    });
-    assert.equal(readAllowed, undefined);
+    // 3. Zero runtime tool blocking (matches pi-q3-plan's prompt-driven philosophy)
+    assert.equal(h.handlers.has("tool_call"), false);
 
     // 4. Simulate pi-q3-plan approval: exits Plan mode -> sends "Implement the plan."
     h.pushPlanMode("default");
@@ -262,14 +251,6 @@ test("pi-q3-plan integrated lifecycle: /learn -> Plan mode -> write block -> app
       systemPromptOptions: { sections },
     });
     assert.match(sections.learn_workflow, /Apply Approved Learning Proposal/);
-
-    // Write is now unblocked
-    const writeAllowed = await h.emit("tool_call", {
-      type: "tool_call",
-      toolName: "write",
-      input: { path: ".agents/skills/db-locks/SKILL.md", content: "..." },
-    });
-    assert.equal(writeAllowed, undefined);
 
     // 5. Simulate writing SKILL.md first (before references/deadlocks.md exists)
     const skillDir = join(cwd, ".agents", "skills", "db-locks");
@@ -373,7 +354,7 @@ test("fresh-session handoff from pi-q3-plan Choice 2 activates applying and auto
   }
 });
 
-test("manual Shift+Tab exit from Plan mode resets learn workflow to idle and unblocks writes", async () => {
+test("manual Shift+Tab exit from Plan mode resets learn workflow to idle", async () => {
   const root = mkdtempSync(join(tmpdir(), "pi-learn-exit-"));
   const cwd = join(root, "repo");
   const homeDir = join(root, "home");
@@ -398,12 +379,6 @@ test("manual Shift+Tab exit from Plan mode resets learn workflow to idle and unb
     });
 
     assert.equal(sections.learn_workflow, undefined);
-    const writeCheck = await h.emit("tool_call", {
-      type: "tool_call",
-      toolName: "edit",
-      input: { path: "src/app.ts" },
-    });
-    assert.equal(writeCheck, undefined);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

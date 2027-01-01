@@ -8,7 +8,6 @@ export const DEFAULT_LEARN_CONFIG: LearnConfig = {
   autoReload: true,
   defaultWorkspaceSkillDir: ".agents/skills",
   defaultGlobalSkillDir: "~/.agents/skills",
-  blockWritesWhileProposing: true,
 };
 
 function normalizeNonEmptyString(value: unknown, fallback: string): string {
@@ -44,10 +43,6 @@ export function loadLearnConfig(agentDir: string = getAgentDir()): LearnConfig {
         record.defaultGlobalSkillDir,
         DEFAULT_LEARN_CONFIG.defaultGlobalSkillDir,
       ),
-      blockWritesWhileProposing: normalizeBoolean(
-        record.blockWritesWhileProposing,
-        DEFAULT_LEARN_CONFIG.blockWritesWhileProposing,
-      ),
     };
   } catch {
     return { ...DEFAULT_LEARN_CONFIG };
@@ -72,10 +67,6 @@ export function saveLearnConfig(
       patch.defaultGlobalSkillDir !== undefined
         ? normalizeNonEmptyString(patch.defaultGlobalSkillDir, existing.defaultGlobalSkillDir)
         : existing.defaultGlobalSkillDir,
-    blockWritesWhileProposing:
-      patch.blockWritesWhileProposing !== undefined
-        ? normalizeBoolean(patch.blockWritesWhileProposing, existing.blockWritesWhileProposing)
-        : existing.blockWritesWhileProposing,
   };
 
   const filePath = resolveConfigPath(agentDir);

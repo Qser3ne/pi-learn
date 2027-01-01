@@ -1,10 +1,8 @@
 import { homedir } from "node:os";
-import {
-  isToolCallEventType,
-  type ExtensionAPI,
-  type ExtensionCommandContext,
-  type ExtensionContext,
-  type SlashCommandInfo,
+import type {
+  ExtensionAPI,
+  ExtensionCommandContext,
+  SlashCommandInfo,
 } from "@earendil-works/pi-coding-agent";
 import type { AutocompleteItem } from "@earendil-works/pi-tui";
 import { promptStandaloneLearnApproval } from "./approval-ui.ts";
@@ -53,7 +51,7 @@ export interface CreateLearnExtensionOptions {
 const LEARN_WORKFLOW_SECTION_KEY = "learn_workflow";
 
 const CONFIG_SUBCOMMAND_PATTERN =
-  /^config(?:\s+(autoReload|auto-reload|blockWrites|block-writes|workspaceSkillDir|workspace-skill-dir|globalSkillDir|global-skill-dir)(?:\s+(.+))?)?$/i;
+  /^config(?:\s+(autoReload|auto-reload|workspaceSkillDir|workspace-skill-dir|globalSkillDir|global-skill-dir)(?:\s+(.+))?)?$/i;
 
 export interface ParsedLearnArgs {
   targetHint?: LearnTarget;
@@ -189,7 +187,6 @@ export function createLearnExtension(options: CreateLearnExtensionOptions = {}) 
         `pi-q3-plan: ${planAvailable ? "detected (auto Plan mode)" : "not detected (standalone fallback)"}`,
         `targets: global AGENTS.md | project AGENTS.md | project skill (${config.defaultWorkspaceSkillDir})`,
         `autoReload: ${config.autoReload ? "on" : "off"}`,
-        `blockWritesWhileProposing: ${config.blockWritesWhileProposing ? "on" : "off"}`,
         `discovered: ${inventory.rules.length} rule(s), ${inventory.skills.length} skill(s)`,
       ];
 
@@ -206,7 +203,7 @@ export function createLearnExtension(options: CreateLearnExtensionOptions = {}) 
       if (!key) {
         if (ctx.hasUI) {
           ctx.ui.notify(
-            `pi-learn config: autoReload=${current.autoReload}, blockWrites=${current.blockWritesWhileProposing}, workspaceSkillDir=${current.defaultWorkspaceSkillDir}, globalSkillDir=${current.defaultGlobalSkillDir}`,
+            `pi-learn config: autoReload=${current.autoReload}, workspaceSkillDir=${current.defaultWorkspaceSkillDir}, globalSkillDir=${current.defaultGlobalSkillDir}`,
             "info",
           );
         }
@@ -231,24 +228,6 @@ export function createLearnExtension(options: CreateLearnExtensionOptions = {}) 
         const saved = saveLearnConfig({ autoReload: parsed }, getAgentDirArg());
         if (ctx.hasUI) {
           ctx.ui.notify(`pi-learn autoReload set to ${saved.autoReload ? "on" : "off"}`, "info");
-        }
-        return;
-      }
-
-      if (key === "blockwrites" || key === "block-writes") {
-        const parsed = parseBooleanToggle(rawValue);
-        if (parsed === undefined) {
-          if (ctx.hasUI) {
-            ctx.ui.notify(`Invalid boolean "${rawValue}". Use on/off or true/false.`, "warning");
-          }
-          return;
-        }
-        const saved = saveLearnConfig({ blockWritesWhileProposing: parsed }, getAgentDirArg());
-        if (ctx.hasUI) {
-          ctx.ui.notify(
-            `pi-learn blockWritesWhileProposing set to ${saved.blockWritesWhileProposing ? "on" : "off"}`,
-            "info",
-          );
         }
         return;
       }
@@ -541,28 +520,6 @@ export function createLearnExtension(options: CreateLearnExtensionOptions = {}) 
             display: false,
             details: { phase: "idle" } satisfies WorkflowMessageDetails,
           },
-        };
-      }
-    });
-
-    pi.on("tool_call", (event, ctx) => {
-      if (state.phase !== "proposing") return;
-
-      const config = loadLearnConfig(getAgentDirArg());
-      if (!config.blockWritesWhileProposing) return;
-
-      if (
-        state.delegatedToPlan &&
-        findLatestPlanMode(ctx.sessionManager.getBranch()) === "default"
-      ) {
-        return;
-      }
-
-      if (isToolCallEventType("write", event) || isToolCallEventType("edit", event)) {
-        return {
-          block: true,
-          reason:
-            "Cannot modify files while /learn is proposing changes. Output your proposal in a <proposed_plan> block and wait for user approval before editing files.",
         };
       }
     });

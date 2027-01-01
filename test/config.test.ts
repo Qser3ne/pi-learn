@@ -26,7 +26,6 @@ test("loadLearnConfig returns defaults when file is missing or malformed", () =>
         autoReload: "yes",
         defaultWorkspaceSkillDir: "   ",
         defaultGlobalSkillDir: 42,
-        blockWritesWhileProposing: false,
       }),
       "utf8",
     );
@@ -34,7 +33,6 @@ test("loadLearnConfig returns defaults when file is missing or malformed", () =>
       autoReload: true,
       defaultWorkspaceSkillDir: ".agents/skills",
       defaultGlobalSkillDir: "~/.agents/skills",
-      blockWritesWhileProposing: false,
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -51,7 +49,6 @@ test("saveLearnConfig merges patches and persists normalized JSON", () => {
     const second = saveLearnConfig({ defaultWorkspaceSkillDir: ".pi/skills" }, dir);
     assert.equal(second.autoReload, false);
     assert.equal(second.defaultWorkspaceSkillDir, ".pi/skills");
-    assert.equal(second.blockWritesWhileProposing, true);
 
     const disk = JSON.parse(readFileSync(resolveConfigPath(dir), "utf8"));
     assert.deepEqual(disk, second);

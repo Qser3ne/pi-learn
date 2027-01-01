@@ -19,8 +19,6 @@ export interface LearnConfig {
   defaultWorkspaceSkillDir: string;
   /** Default global directory for newly created skills (supports ~/ prefix). */
   defaultGlobalSkillDir: string;
-  /** Block write/edit tool calls while /learn is in the proposing phase before approval. */
-  blockWritesWhileProposing: boolean;
 }
 
 export interface PersistedLearnState {
