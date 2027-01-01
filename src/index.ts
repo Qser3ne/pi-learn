@@ -30,14 +30,17 @@ import {
   findLatestPlanMode,
   isFreshLearnHandoffPrompt,
   isImplementApprovalPrompt,
+  isLearnTarget,
   reconstructLearnState,
   supportsMidConvoSystemMessages,
 } from "./state.ts";
 import {
   INTERNAL_RELOAD_ARG,
+  LEARN_TARGETS,
   PLAN_IMPLEMENT_MESSAGE,
   STATE_ENTRY_TYPE,
   WORKFLOW_MESSAGE_TYPE,
+  type LearnTarget,
   type PersistedLearnState,
   type WorkflowMessageDetails,
 } from "./types.ts";
@@ -51,6 +54,67 @@ const LEARN_WORKFLOW_SECTION_KEY = "learn_workflow";
 
 const CONFIG_SUBCOMMAND_PATTERN =
   /^config(?:\s+(autoReload|auto-reload|blockWrites|block-writes|workspaceSkillDir|workspace-skill-dir|globalSkillDir|global-skill-dir)(?:\s+(.+))?)?$/i;
+
+export interface ParsedLearnArgs {
+  targetHint?: LearnTarget;
+  forceAskTarget?: boolean;
+  instruction?: string;
+  error?: string;
+}
+
+export function parseLearnCommandArgs(rawArgs: string): ParsedLearnArgs {
+  let remaining = rawArgs.trim();
+  let targetHint: LearnTarget | undefined;
+  let forceAskTarget: boolean | undefined;
+
+  while (remaining.length > 0) {
+    const askMatch = /^--ask(?:\s+([\s\S]*))?$/.exec(remaining);
+    if (askMatch) {
+      forceAskTarget = true;
+      remaining = (askMatch[1] ?? "").trim();
+      continue;
+    }
+
+    const targetEqMatch = /^(?:--target|-t)=([^\s]+)(?:\s+([\s\S]*))?$/.exec(remaining);
+    if (targetEqMatch) {
+      const candidate = targetEqMatch[1]!.toLowerCase();
+      if (!isLearnTarget(candidate)) {
+        return {
+          error: `Invalid --target "${targetEqMatch[1]}". Valid targets: ${LEARN_TARGETS.join(", ")}`,
+        };
+      }
+      targetHint = candidate;
+      remaining = (targetEqMatch[2] ?? "").trim();
+      continue;
+    }
+
+    const targetSpaceMatch = /^(?:--target|-t)(?:\s+([^\s]+))?(?:\s+([\s\S]*))?$/.exec(remaining);
+    if (targetSpaceMatch) {
+      const candidate = targetSpaceMatch[1]?.toLowerCase();
+      if (!candidate) {
+        return {
+          error: `Missing value for --target. Valid targets: ${LEARN_TARGETS.join(", ")}`,
+        };
+      }
+      if (!isLearnTarget(candidate)) {
+        return {
+          error: `Invalid --target "${targetSpaceMatch[1]}". Valid targets: ${LEARN_TARGETS.join(", ")}`,
+        };
+      }
+      targetHint = candidate;
+      remaining = (targetSpaceMatch[2] ?? "").trim();
+      continue;
+    }
+
+    break;
+  }
+
+  return {
+    ...(targetHint ? { targetHint } : {}),
+    ...(forceAskTarget && !targetHint ? { forceAskTarget: true } : {}),
+    ...(remaining.length > 0 ? { instruction: remaining } : {}),
+  };
+}
 
 function hasPlanExtensionCommand(commands: readonly SlashCommandInfo[]): boolean {
   return commands.some((cmd) => cmd.name === "plan" && cmd.source === "extension");
@@ -123,9 +187,9 @@ export function createLearnExtension(options: CreateLearnExtensionOptions = {}) 
       const summaryLines = [
         `phase: ${state.phase}`,
         `pi-q3-plan: ${planAvailable ? "detected (auto Plan mode)" : "not detected (standalone fallback)"}`,
+        `targets: global AGENTS.md | project AGENTS.md | project skill (${config.defaultWorkspaceSkillDir})`,
         `autoReload: ${config.autoReload ? "on" : "off"}`,
         `blockWritesWhileProposing: ${config.blockWritesWhileProposing ? "on" : "off"}`,
-        `default skills: ${config.defaultWorkspaceSkillDir} (workspace), ${config.defaultGlobalSkillDir} (global)`,
         `discovered: ${inventory.rules.length} rule(s), ${inventory.skills.length} skill(s)`,
       ];
 
@@ -226,6 +290,26 @@ export function createLearnExtension(options: CreateLearnExtensionOptions = {}) 
         const trimmedStart = prefix.trimStart();
         const subcommands: AutocompleteItem[] = [
           {
+            value: "--target global-agents",
+            label: "--target global-agents",
+            description: "Persist directly to global AGENTS.md (~/.pi/agent/AGENTS.md)",
+          },
+          {
+            value: "--target project-agents",
+            label: "--target project-agents",
+            description: "Persist directly to project AGENTS.md",
+          },
+          {
+            value: "--target project-skill",
+            label: "--target project-skill",
+            description: "Persist directly to a project Skill (.agents/skills/<name>/SKILL.md)",
+          },
+          {
+            value: "--ask",
+            label: "--ask",
+            description: "Ask which destination to use before proposing changes",
+          },
+          {
             value: "status",
             label: "status",
             description: "Show pi-learn phase, pi-q3-plan status, and discovered customizations",
@@ -294,18 +378,27 @@ export function createLearnExtension(options: CreateLearnExtensionOptions = {}) 
           return;
         }
 
-        const instruction = trimmed.length > 0 ? trimmed : undefined;
+        const parsed = parseLearnCommandArgs(trimmed);
+        if (parsed.error) {
+          if (ctx.hasUI) {
+            ctx.ui.notify(parsed.error, "warning");
+          }
+          return;
+        }
+
         const delegatedToPlan = hasPlanExtensionCommand(pi.getCommands());
 
         state = {
           phase: "proposing",
           delegatedToPlan,
-          ...(instruction ? { instruction } : {}),
+          ...(parsed.instruction ? { instruction: parsed.instruction } : {}),
+          ...(parsed.targetHint ? { targetHint: parsed.targetHint } : {}),
+          ...(parsed.forceAskTarget ? { forceAskTarget: true } : {}),
           modifiedPaths: [],
         };
         persistState();
 
-        const triggerMessage = buildLearnTriggerMessage(instruction);
+        const triggerMessage = buildLearnTriggerMessage(parsed.instruction);
         if (delegatedToPlan) {
           pi.sendUserMessage(`/plan ${triggerMessage}`, {
             expandPromptTemplates: true,
@@ -382,6 +475,8 @@ export function createLearnExtension(options: CreateLearnExtensionOptions = {}) 
         });
         const workflowPrompt = buildLearnWorkflowPrompt({
           instruction: state.instruction,
+          targetHint: state.targetHint,
+          forceAskTarget: state.forceAskTarget,
           inventory,
           config,
           delegatedToPlan: state.delegatedToPlan,

@@ -1,11 +1,13 @@
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import {
+  LEARN_TARGETS,
   PLAN_IMPLEMENT_MESSAGE,
   PLAN_STATE_ENTRY_TYPE,
   PROPOSAL_HEADING_PREFIX,
   STATE_ENTRY_TYPE,
   WORKFLOW_MESSAGE_TYPE,
   type LearnPhase,
+  type LearnTarget,
   type PersistedLearnState,
   type PlanModeValue,
   type WorkflowMessageDetails,
@@ -21,6 +23,10 @@ export function createDefaultState(): PersistedLearnState {
 
 function isLearnPhase(value: unknown): value is LearnPhase {
   return value === "idle" || value === "proposing" || value === "applying";
+}
+
+export function isLearnTarget(value: unknown): value is LearnTarget {
+  return typeof value === "string" && (LEARN_TARGETS as readonly string[]).includes(value);
 }
 
 export function normalizePersistedState(data: unknown): PersistedLearnState | null {
@@ -44,6 +50,12 @@ export function normalizePersistedState(data: unknown): PersistedLearnState | nu
 
   if (typeof raw.instruction === "string" && raw.instruction.trim().length > 0) {
     state.instruction = raw.instruction.trim();
+  }
+  if (isLearnTarget(raw.targetHint)) {
+    state.targetHint = raw.targetHint;
+  }
+  if (raw.forceAskTarget === true) {
+    state.forceAskTarget = true;
   }
   if (
     typeof raw.lastPromptedAssistantEntryId === "string" &&

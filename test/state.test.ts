@@ -28,7 +28,14 @@ test("reconstructLearnState restores latest valid pi-learn:state entry", () => {
       parentId: null,
       timestamp: "2027-01-01T00:00:00Z",
       customType: STATE_ENTRY_TYPE,
-      data: { phase: "proposing", delegatedToPlan: true, instruction: "use forks", modifiedPaths: [] },
+      data: {
+        phase: "proposing",
+        delegatedToPlan: true,
+        instruction: "use forks",
+        targetHint: "project-agents",
+        forceAskTarget: true,
+        modifiedPaths: [],
+      },
     },
     {
       type: "custom",
@@ -36,13 +43,24 @@ test("reconstructLearnState restores latest valid pi-learn:state entry", () => {
       parentId: "1",
       timestamp: "2027-01-01T00:00:01Z",
       customType: STATE_ENTRY_TYPE,
-      data: { phase: "applying", delegatedToPlan: true, modifiedPaths: ["/a/AGENTS.md", "/a/AGENTS.md"] },
+      data: {
+        phase: "applying",
+        delegatedToPlan: true,
+        targetHint: "project-skill",
+        modifiedPaths: ["/a/AGENTS.md", "/a/AGENTS.md"],
+      },
     },
   ] as unknown as SessionEntry[];
+
+  const first = reconstructLearnState(branch.slice(0, 1));
+  assert.equal(first.state.targetHint, "project-agents");
+  assert.equal(first.state.forceAskTarget, true);
 
   const reconstructed = reconstructLearnState(branch);
   assert.equal(reconstructed.hasPersistedEntry, true);
   assert.equal(reconstructed.state.phase, "applying");
+  assert.equal(reconstructed.state.targetHint, "project-skill");
+  assert.equal(reconstructed.state.forceAskTarget, undefined);
   assert.deepEqual(reconstructed.state.modifiedPaths, ["/a/AGENTS.md"]);
 });
 

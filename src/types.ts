@@ -1,5 +1,13 @@
 export type LearnPhase = "idle" | "proposing" | "applying";
 
+export type LearnTarget = "global-agents" | "project-agents" | "project-skill";
+
+export const LEARN_TARGETS: readonly LearnTarget[] = [
+  "global-agents",
+  "project-agents",
+  "project-skill",
+] as const;
+
 export type StandaloneApprovalChoice = "apply" | "refine" | "cancel";
 
 export type PlanModeValue = "default" | "plan";
@@ -19,6 +27,8 @@ export interface PersistedLearnState {
   phase: LearnPhase;
   delegatedToPlan: boolean;
   instruction?: string;
+  targetHint?: LearnTarget;
+  forceAskTarget?: boolean;
   modifiedPaths: string[];
   lastPromptedAssistantEntryId?: string;
 }

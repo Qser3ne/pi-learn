@@ -11,7 +11,7 @@ import type {
   SlashCommandInfo,
 } from "@earendil-works/pi-coding-agent";
 import { saveLearnConfig } from "../src/config.ts";
-import { createLearnExtension } from "../src/index.ts";
+import { createLearnExtension, parseLearnCommandArgs } from "../src/index.ts";
 import {
   INTERNAL_RELOAD_ARG,
   PLAN_IMPLEMENT_MESSAGE,
@@ -586,6 +586,69 @@ test("subcommands /learn status, /learn config, and /learn cancel behave cleanly
 
     await h.runLearn("cancel");
     assert.ok(h.notifications.some((n) => n.message.includes("cancelled")));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("destination flags --target and --ask parse cleanly, inject prompt guidance, and reject invalid targets", async () => {
+  assert.deepEqual(parseLearnCommandArgs("--target project-skill db lock tips"), {
+    targetHint: "project-skill",
+    instruction: "db lock tips",
+  });
+  assert.deepEqual(parseLearnCommandArgs("-t=global-agents always answer in Chinese"), {
+    targetHint: "global-agents",
+    instruction: "always answer in Chinese",
+  });
+  assert.deepEqual(parseLearnCommandArgs("--ask capture retry rules"), {
+    forceAskTarget: true,
+    instruction: "capture retry rules",
+  });
+  assert.match(parseLearnCommandArgs("--target global-skill foo").error ?? "", /Invalid --target/);
+
+  const root = mkdtempSync(join(tmpdir(), "pi-learn-flags-"));
+  const cwd = join(root, "repo");
+  const homeDir = join(root, "home");
+  const agentDir = join(homeDir, ".pi", "agent");
+  mkdirSync(cwd, { recursive: true });
+  mkdirSync(agentDir, { recursive: true });
+
+  try {
+    const h = createHarness({ cwd, agentDir, homeDir, hasPlanCommand: true });
+    await h.emit("session_start");
+
+    // Invalid target warns and does not dispatch
+    await h.runLearn("--target invalid-dest foo");
+    assert.equal(h.sentUserMessages.length, 0);
+    assert.ok(h.notifications.some((n) => n.type === "warning" && n.message.includes("Invalid --target")));
+
+    // Valid --target injects Pre-Selected Target Destination
+    await h.runLearn("--target project-agents always run vitest with --pool=forks");
+    assert.equal(h.sentUserMessages.length, 1);
+    assert.match(h.sentUserMessages[0]!.content, /always run vitest with --pool=forks$/);
+    h.pushPlanMode("plan");
+    const sections1: Record<string, string> = {};
+    await h.emit("before_agent_start", {
+      type: "before_agent_start",
+      messageType: "user",
+      prompt: "[learn] ...",
+      systemPromptOptions: { sections: sections1 },
+    });
+    assert.match(sections1.learn_workflow ?? "", /Pre-Selected Target Destination/);
+    assert.match(sections1.learn_workflow ?? "", /project-agents/);
+
+    // --ask injects Mandatory Destination Confirmation
+    await h.runLearn("cancel");
+    await h.runLearn("--ask save docker debugging notes");
+    h.pushPlanMode("plan");
+    const sections2: Record<string, string> = {};
+    await h.emit("before_agent_start", {
+      type: "before_agent_start",
+      messageType: "user",
+      prompt: "[learn] ...",
+      systemPromptOptions: { sections: sections2 },
+    });
+    assert.match(sections2.learn_workflow ?? "", /Mandatory Destination Confirmation/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

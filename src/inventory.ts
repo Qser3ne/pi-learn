@@ -327,13 +327,13 @@ export function formatInventoryMarkdown(
   homeDir: string = homedir(),
 ): string {
   const lines: string[] = [];
-  const workspaceRuleDefault = formatDisplayPath(
-    join(inventory.workspaceRoot, "AGENTS.md"),
+  const globalRuleDefault = formatDisplayPath(
+    join(inventory.agentDir, "AGENTS.md"),
     inventory.cwd,
     homeDir,
   );
-  const globalRuleDefault = formatDisplayPath(
-    join(inventory.agentDir, "AGENTS.md"),
+  const workspaceRuleDefault = formatDisplayPath(
+    join(inventory.workspaceRoot, "AGENTS.md"),
     inventory.cwd,
     homeDir,
   );
@@ -342,19 +342,14 @@ export function formatInventoryMarkdown(
     inventory.cwd,
     homeDir,
   );
-  const globalSkillDefault = formatDisplayPath(
-    resolveConfiguredPath(config.defaultGlobalSkillDir, inventory.agentDir, homeDir),
-    inventory.cwd,
-    homeDir,
-  );
 
   lines.push("## Discovered Customizations Inventory");
   lines.push("");
   lines.push(`- Workspace root: \`${formatDisplayPath(inventory.workspaceRoot, inventory.cwd, homeDir)}\` (${inventory.workspaceRoot})`);
-  lines.push(`- Default workspace Rule path: \`${workspaceRuleDefault}\``);
-  lines.push(`- Default global Rule path: \`${globalRuleDefault}\``);
-  lines.push(`- Default workspace Skill directory: \`${workspaceSkillDefault}/<name>/SKILL.md\``);
-  lines.push(`- Default global Skill directory: \`${globalSkillDefault}/<name>/SKILL.md\``);
+  lines.push("- Standard persistence destinations (choose among these 3):");
+  lines.push(`  1. **Global AGENTS.md**: \`${globalRuleDefault}\``);
+  lines.push(`  2. **Project AGENTS.md**: \`${workspaceRuleDefault}\``);
+  lines.push(`  3. **Project Skill**: \`${workspaceSkillDefault}/<name>/SKILL.md\` (plus \`references/<topic>.md\` when sizable)`);
   lines.push("");
 
   lines.push("### Existing Rules (Context Files)");
@@ -368,11 +363,14 @@ export function formatInventoryMarkdown(
   }
   lines.push("");
 
-  lines.push("### Existing Skills");
-  if (inventory.skills.length === 0) {
+  const workspaceSkills = inventory.skills.filter((s) => s.scope === "workspace");
+  const globalSkills = inventory.skills.filter((s) => s.scope === "global");
+
+  lines.push("### Existing Project Skills (Prefer updating in place)");
+  if (workspaceSkills.length === 0) {
     lines.push("- (none found)");
   } else {
-    for (const skill of inventory.skills) {
+    for (const skill of workspaceSkills) {
       const loadedTag = skill.loadedByPi ? " [loaded]" : "";
       const desc = skill.description ? ` — ${truncateDescription(skill.description)}` : "";
       const refs =
@@ -380,7 +378,23 @@ export function formatInventoryMarkdown(
           ? ` | references: ${skill.references.map((r) => `\`${r}\``).join(", ")}`
           : "";
       lines.push(
-        `- [${skill.scope}] \`${skill.name}\` (\`${skill.displayPath}\`, ${skill.lineCount} lines${loadedTag})${desc}${refs}`,
+        `- [workspace] \`${skill.name}\` (\`${skill.displayPath}\`, ${skill.lineCount} lines${loadedTag})${desc}${refs}`,
+      );
+    }
+  }
+
+  if (globalSkills.length > 0) {
+    lines.push("");
+    lines.push("### Existing Global Skills (Read-only reference — do not target unless user explicitly requests)");
+    for (const skill of globalSkills) {
+      const loadedTag = skill.loadedByPi ? " [loaded]" : "";
+      const desc = skill.description ? ` — ${truncateDescription(skill.description)}` : "";
+      const refs =
+        skill.references.length > 0
+          ? ` | references: ${skill.references.map((r) => `\`${r}\``).join(", ")}`
+          : "";
+      lines.push(
+        `- [global] \`${skill.name}\` (\`${skill.displayPath}\`, ${skill.lineCount} lines${loadedTag})${desc}${refs}`,
       );
     }
   }

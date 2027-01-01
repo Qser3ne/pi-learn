@@ -106,7 +106,11 @@ test("discoverCustomizationInventory scans workspace ancestors to git root, glob
     assert.equal(globalSkill.scope, "global");
 
     const markdown = formatInventoryMarkdown(inventory, undefined, homeDir);
-    assert.match(markdown, /Default workspace Skill directory: `.*\/\.agents\/skills\/<name>\/SKILL\.md`/);
+    assert.match(markdown, /1\. \*\*Global AGENTS\.md\*\*:/);
+    assert.match(markdown, /2\. \*\*Project AGENTS\.md\*\*:/);
+    assert.match(markdown, /3\. \*\*Project Skill\*\*: `.*\/\.agents\/skills\/<name>\/SKILL\.md`/);
+    assert.match(markdown, /Existing Project Skills/);
+    assert.match(markdown, /Existing Global Skills \(Read-only reference/);
     assert.match(markdown, /db-migrations/);
     assert.match(markdown, /9 lines \[loaded\]/);
     assert.match(markdown, /references: `references\/locks\.md`, `references\/rollback\.md`/);

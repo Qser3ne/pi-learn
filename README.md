@@ -12,10 +12,11 @@ Capture hard-won fixes, corrections, and reusable workflows from the current ses
 - **Automatic `pi-q3-plan` integration**:
   - Automatically detects `pi-q3-plan`'s `/plan` command and delegates into Plan Mode (reusing the `(Plan mode)` footer badge, accent border, Plan thinking level, `<proposed_plan>` card rendering, and 3-choice approval sheet — including fresh-session handoff).
   - Gracefully falls back to standalone mode (built-in card rendering + approval sheet) when `pi-q3-plan` is not installed.
-- **Strict `AGENTS.md` vs. Skill classification + progressive disclosure**:
-  - Only **very general, every-turn, high-importance** guidance goes into `AGENTS.md` (or an existing `CLAUDE.md`).
-  - All other techniques and workflows go into on-demand **Skills**, defaulting to cross-agent paths `.agents/skills/<name>/SKILL.md` (workspace) and `~/.agents/skills/<name>/SKILL.md` (global) — natively discovered by Pi, Antigravity, and Codex.
-  - When a skill grows large or covers situational sub-topics, `SKILL.md` serves as the general guidance and routing hub pointing to `references/<topic>.md`.
+- **3 standard persistence destinations + ask-when-uncertain**:
+  1. **Global `AGENTS.md`** (`~/.pi/agent/AGENTS.md`): cross-project universal, almost-every-turn, high-importance guidance.
+  2. **Project `AGENTS.md`** (`<workspace>/AGENTS.md`, or existing `CLAUDE.md`): project-wide universal, almost-every-turn, high-importance guidance.
+  3. **Project Skill** (`.agents/skills/<name>/SKILL.md`, updating `.pi/skills/` in place if already present): default home for all other techniques, debugging playbooks, and multi-step workflows. When a skill grows large or covers situational sub-topics, `SKILL.md` acts as general guidance + routing hub pointing to `references/<topic>.md`.
+  - Automatically chooses the destination when clear; **asks the user to pick among the 3 destinations first** (preferring interactive question tools like `ask_user_question`) whenever uncertain before emitting `<proposed_plan>`.
 - **Update-first inventory discovery**:
   - Scans workspace and global `AGENTS.md` / `CLAUDE.md` plus existing skills (`.agents/skills/`, `.pi/skills/`, `~/.agents/skills/`, `~/.pi/agent/skills/`), including each `SKILL.md`'s line count and existing `references/*.md` files.
 - **Write protection before approval + live `SKILL.md` validation + auto `/reload`**:
@@ -43,6 +44,8 @@ pi -e ./pi-learn
 | --- | --- |
 | `/learn` | Reflect on the recent session and propose durable rules or skills |
 | `/learn <instruction>` | Capture a specific lesson directly |
+| `/learn --target <global-agents\|project-agents\|project-skill> [instruction]` | Pre-select one of the 3 persistence destinations directly |
+| `/learn --ask [instruction]` | Force asking which of the 3 destinations to use before proposing |
 | `/learn status` | Show current workflow phase, `pi-q3-plan` detection, config, and discovered rules/skills |
 | `/learn cancel` | Cancel the active `/learn` workflow and return to idle |
 | `/learn config` | Inspect current `pi-learn` configuration |

@@ -9,6 +9,7 @@ import {
   USER_PROMPTS_SUBDIR,
   type CustomizationInventory,
   type LearnConfig,
+  type LearnTarget,
 } from "./types.ts";
 
 export type LearnPromptName = "learn" | "learn-apply";
@@ -58,12 +59,20 @@ export function loadLearnApplyPrompt(agentDir?: string): string {
 
 export interface BuildLearnWorkflowPromptOptions {
   instruction?: string;
+  targetHint?: LearnTarget;
+  forceAskTarget?: boolean;
   inventory: CustomizationInventory;
   config?: LearnConfig;
   delegatedToPlan: boolean;
   agentDir?: string;
   homeDir?: string;
 }
+
+const TARGET_LABEL: Record<LearnTarget, string> = {
+  "global-agents": "Global AGENTS.md (~/.pi/agent/AGENTS.md)",
+  "project-agents": "Project AGENTS.md (<workspace>/AGENTS.md)",
+  "project-skill": "Project Skill (<workspace>/.agents/skills/<name>/SKILL.md)",
+};
 
 export function buildLearnWorkflowPrompt(options: BuildLearnWorkflowPromptOptions): string {
   const config = options.config ?? DEFAULT_LEARN_CONFIG;
@@ -79,6 +88,24 @@ export function buildLearnWorkflowPrompt(options: BuildLearnWorkflowPromptOption
         "## Standalone Mode Notice",
         "",
         "Plan Mode is not active via a separate extension; you MUST still remain strictly non-mutating until the user approves your `<proposed_plan>` block.",
+      ].join("\n"),
+    );
+  }
+
+  if (options.targetHint) {
+    sections.push(
+      [
+        "## Pre-Selected Target Destination",
+        "",
+        `The user explicitly selected the target destination: **${TARGET_LABEL[options.targetHint]}** (\`${options.targetHint}\`). Do not ask the user to choose the destination again; prepare the proposal directly for this destination.`,
+      ].join("\n"),
+    );
+  } else if (options.forceAskTarget) {
+    sections.push(
+      [
+        "## Mandatory Destination Confirmation",
+        "",
+        "The user passed `--ask` and explicitly wants to choose the persistence destination before seeing a proposal. Ask the user to pick among **Global `AGENTS.md`**, **Project `AGENTS.md`**, and **Project Skill** (preferring an interactive user-question tool if available) BEFORE emitting `<proposed_plan>`.",
       ].join("\n"),
     );
   }
